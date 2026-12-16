@@ -116,7 +116,7 @@ func (r *Reconciler) reconcileDNSExposure(ctx context.Context, log logr.Logger, 
 		return fmt.Errorf("failed reconciling DNS-based exposure: %w", err)
 	}
 	// Steady-state DNS exposure: the record tracks the healthy nodes' preferably external addresses (erroring keeps the last good values).
-	if err := r.updateDNSRecordFromNodes(ctx, log, shoot, v1beta1constants.DNSRecordExternalName, health.FilterHealthyNodes(nodes), corev1.NodeExternalIP, corev1.NodeInternalIP); err != nil {
+	if err := r.updateDNSRecordFromNodes(ctx, log, shoot, v1beta1constants.DNSRecordExternalName, health.FilterHealthyNodes(nodes), extensionsv1alpha1helper.ControlPlaneExposureAddressTypePreference...); err != nil {
 		return fmt.Errorf("failed reconciling DNS-based exposure: %w", err)
 	}
 	// Remove a SelfHostedShootExposure left over from a previous extension-based exposure (switch).
