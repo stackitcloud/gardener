@@ -6,6 +6,7 @@ sortOptions:
 
 resources:
 - ../../base
+- secret-dns.yaml
 
 patches:
 - path: patch-shoot.yaml
@@ -21,3 +22,7 @@ patches:
     - op: add
       path: /spec/provider/workers/1/kubernetes/version
       value: "1.36.0"
+    - op: add
+      path: /spec/provider/workers/0/controlPlane/exposure
+      value:
+        dns: {}

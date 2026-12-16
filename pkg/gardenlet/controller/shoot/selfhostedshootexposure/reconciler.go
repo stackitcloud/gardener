@@ -156,7 +156,11 @@ func (r *Reconciler) reconcileExtensionExposureDisabled(ctx context.Context, log
 // updateDNSRecordFromNodes computes the DNSRecord values from the given nodes (in the given address-type preference
 // order) and patches the DNSRecord with the given name suffix (external or internal).
 func (r *Reconciler) updateDNSRecordFromNodes(ctx context.Context, log logr.Logger, shoot *gardencorev1beta1.Shoot, nameSuffix string, nodes []corev1.Node, addressTypePreference ...corev1.NodeAddressType) error {
-	values, recordType, err := extensionsv1alpha1helper.DNSValuesFromNodes(nodes, shoot.Spec.Networking.IPFamilies, addressTypePreference...)
+	var ipFamilies []gardencorev1beta1.IPFamily
+	if shoot.Spec.Networking != nil {
+		ipFamilies = shoot.Spec.Networking.IPFamilies
+	}
+	values, recordType, err := extensionsv1alpha1helper.DNSValuesFromNodes(nodes, ipFamilies, addressTypePreference...)
 	if err != nil {
 		return err
 	}

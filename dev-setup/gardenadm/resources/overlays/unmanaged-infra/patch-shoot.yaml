@@ -4,6 +4,15 @@ metadata:
   name: root
   namespace: garden
 spec:
+  dns:
+    providers:
+    - type: local
+      primary: true
+      credentialsRef:
+        apiVersion: v1
+        kind: Secret
+        name: dns-local
+        namespace: garden
   kubernetes:
     version: 1.36.0
   networking:

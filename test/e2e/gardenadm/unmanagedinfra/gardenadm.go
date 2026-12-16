@@ -20,11 +20,14 @@ import (
 	"k8s.io/client-go/tools/clientcmd"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
+	extensionsv1alpha1helper "github.com/gardener/gardener/pkg/api/extensions/v1alpha1/helper"
 	gardencorev1beta1 "github.com/gardener/gardener/pkg/apis/core/v1beta1"
 	v1beta1constants "github.com/gardener/gardener/pkg/apis/core/v1beta1/constants"
+	extensionsv1alpha1 "github.com/gardener/gardener/pkg/apis/extensions/v1alpha1"
 	"github.com/gardener/gardener/pkg/client/kubernetes"
 	botanistpkg "github.com/gardener/gardener/pkg/gardenlet/operation/botanist"
 	kubernetesutils "github.com/gardener/gardener/pkg/utils/kubernetes"
+	"github.com/gardener/gardener/pkg/utils/kubernetes/health"
 	secretsutils "github.com/gardener/gardener/pkg/utils/secrets"
 	. "github.com/gardener/gardener/pkg/utils/test/matchers"
 	"github.com/gardener/gardener/test/e2e/gardenadm"
@@ -36,7 +39,7 @@ var _ = Describe("gardenadm unmanaged infrastructure scenario tests", Label("gar
 	var (
 		shootNamespace        = "garden"
 		shootName             = "root"
-		shoot                 = &gardencorev1beta1.Shoot{ObjectMeta: metav1.ObjectMeta{Name: shootName, Namespace: shootNamespace}}
+		shoot                 = &gardencorev1beta1.Shoot{Name: shootName, Namespace: shootNamespace}
 		controlPlaneNamespace = "kube-system"
 	)
 
@@ -145,6 +148,36 @@ var _ = Describe("gardenadm unmanaged infrastructure scenario tests", Label("gar
 				for _, cluster := range adminKubeconfig.Clusters {
 					Expect(cluster.Server).To(Equal("https://localhost"))
 				}
+			}, SpecTimeout(time.Minute))
+
+			It("should deploy the external DNSRecord in the shoot", func(ctx SpecContext) {
+				dnsRecord := &extensionsv1alpha1.DNSRecord{Name: shootName + "-external", Namespace: controlPlaneNamespace}
+				Eventually(ctx, func(g Gomega) {
+					g.Expect(shootClientSet.Client().Get(ctx, client.ObjectKeyFromObject(dnsRecord), dnsRecord)).To(Succeed())
+					g.Expect(health.CheckExtensionObject(dnsRecord)).To(Succeed())
+					g.Expect(dnsRecord.Spec.Name).To(Equal("api.root.garden.local.gardener.cloud"))
+					g.Expect(dnsRecord.Spec.RecordType).To(Equal(extensionsv1alpha1.DNSRecordTypeA))
+				}).Should(Succeed())
+
+				nodeList := &corev1.NodeList{}
+				Expect(shootClientSet.Client().List(ctx, nodeList, client.MatchingLabels{v1beta1constants.LabelNodeRoleControlPlane: ""})).To(Succeed())
+				var expectedIPs []string
+				for _, node := range nodeList.Items {
+					for _, addrType := range extensionsv1alpha1helper.ControlPlaneExposureAddressTypePreference {
+						found := false
+						for _, address := range node.Status.Addresses {
+							if address.Type == addrType {
+								expectedIPs = append(expectedIPs, address.Address)
+								found = true
+								break
+							}
+						}
+						if found {
+							break
+						}
+					}
+				}
+				Expect(dnsRecord.Spec.Values).To(ConsistOf(expectedIPs))
 			}, SpecTimeout(time.Minute))
 
 			itShouldJoinNode()
